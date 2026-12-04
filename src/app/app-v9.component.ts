@@ -100,7 +100,7 @@ interface DiaSemana {
           <div class="error-message" *ngIf="error()">{{ error() }}</div>
         </div>
 
-        <div class="tabs-nav" *ngIf="!cargando() && !error()">
+        <div class="tabs-nav" *ngIf="!cargando()">
           <button 
             class="tab-button"
             [class.active]="tabActual() === 'misrutinas'"
@@ -840,9 +840,32 @@ export class AppV9 implements OnInit {
   protected readonly error = signal('');
   protected readonly tabActual = signal<TabType>('misrutinas');
 
-  protected readonly rutinasV3 = signal<Rutina[]>([]);
-  protected readonly rutinasFavoritas = signal<RutinaFavoritaItem[]>([]);
-  protected readonly rutinasV5b = signal<Array<{ id: number; idEjercicio: number; duracion: string; completada: boolean; fecha: string }>>([]);
+  private readonly fechaFallback = new Date().toISOString();
+
+  protected readonly rutinasV3 = computed(() =>
+    this.rutinas().filter((rutina) => !rutina.favorita && !rutina.diaria)
+  );
+  protected readonly rutinasFavoritas = computed<RutinaFavoritaItem[]>(() =>
+    this.rutinas()
+      .filter((rutina) => rutina.favorita)
+      .map((rutina) => ({
+        id: rutina.id,
+        idEjercicio: rutina.idEjercicio,
+        fecha: rutina.created_at ? String(rutina.created_at) : this.fechaFallback,
+        completada: rutina.completada
+      }))
+  );
+  protected readonly rutinasV5b = computed(() =>
+    this.rutinas()
+      .filter((rutina) => rutina.diaria)
+      .map((rutina) => ({
+        id: rutina.id,
+        idEjercicio: rutina.idEjercicio,
+        duracion: rutina.duracion,
+        completada: rutina.completada,
+        fecha: rutina.created_at ? String(rutina.created_at) : this.fechaFallback
+      }))
+  );
 
   protected readonly weekPlan = signal<DiaSemana[]>([
     { id: 1, nombre: 'Lunes', ejercicio: 'Pierna y fuerza', duracion: '40 min', completado: false },
@@ -921,38 +944,15 @@ export class AppV9 implements OnInit {
     this.error.set('');
 
     try {
-      const categorias = await this.datosFitnessService.obtenerCategorias();
-      const ejercicios = await this.datosFitnessService.obtenerEjercicios();
-      const rutinas = await this.datosFitnessService.obtenerRutinas();
+      const [categorias, ejercicios, rutinas] = await Promise.all([
+        this.datosFitnessService.obtenerCategorias(),
+        this.datosFitnessService.obtenerEjercicios(),
+        this.datosFitnessService.obtenerRutinas()
+      ]);
 
       this.categorias.set(categorias);
       this.ejercicios.set(ejercicios);
       this.rutinas.set(rutinas);
-
-      const rutinasFavoritas = rutinas
-        .filter((rutina) => rutina.favorita)
-        .map((rutina) => ({
-          id: rutina.id,
-          idEjercicio: rutina.idEjercicio,
-          fecha: rutina.created_at ? String(rutina.created_at) : new Date().toISOString(),
-          completada: rutina.completada
-        }));
-
-      const rutinasDiarias = rutinas
-        .filter((rutina) => rutina.diaria)
-        .map((rutina) => ({
-          id: rutina.id,
-          idEjercicio: rutina.idEjercicio,
-          duracion: rutina.duracion,
-          completada: rutina.completada,
-          fecha: rutina.created_at ? String(rutina.created_at) : new Date().toISOString()
-        }));
-
-      const rutinasNormales = rutinas.filter((rutina) => !rutina.favorita && !rutina.diaria);
-
-      this.rutinasV3.set(rutinasNormales);
-      this.rutinasFavoritas.set(rutinasFavoritas);
-      this.rutinasV5b.set(rutinasDiarias);
 
       if (resetForm) {
         if (categorias.length > 0) {
@@ -983,24 +983,33 @@ export class AppV9 implements OnInit {
     }
   }
 
-  protected toggleRutinaV3(id: number): void {
+  protected async toggleRutinaV3(id: number): Promise<void> {
     const rutina = this.rutinasV3().find((r) => r.id === id);
     if (!rutina) return;
 
-    const updated = { ...rutina, completada: !rutina.completada };
-    this.datosFitnessService.actualizarRutina(id, { completada: updated.completada }).then(() => {
-      this.rutinasV3.update((items) => items.map((item) => item.id === id ? updated : item));
-    }).catch((err) => {
+    this.error.set('');
+    try {
+      const actualizada = await this.datosFitnessService.actualizarRutina(id, {
+        completada: !rutina.completada
+      });
+      this.rutinas.update((items) =>
+        items.map((item) => (item.id === id ? actualizada : item))
+      );
+    } catch (err) {
       console.error('Error al actualizar rutina:', err);
-      this.error.set('Error al actualizar rutina en Supabase');
-    });
+      this.error.set('No se pudo actualizar la rutina.');
+    }
   }
 
   protected async eliminarRutinaV3(id: number): Promise<void> {
     if (!confirm('¿Seguro que quieres borrar esta rutina?')) return;
+    this.error.set('');
     try {
       await this.datosFitnessService.eliminarRutina(id);
-      await this.cargarDatos({ resetForm: false });
+      this.rutinas.update((items) => items.filter((item) => item.id !== id));
+      if (this.rutinaEditando()?.id === id) {
+        this.cancelarEdicion();
+      }
     } catch (err) {
       console.error('Error al eliminar rutina:', err);
       this.error.set('No se pudo eliminar la rutina.');
@@ -1033,24 +1042,25 @@ export class AppV9 implements OnInit {
     };
 
     const editando = this.rutinaEditando();
+    this.error.set('');
     try {
-      this.cargando.set(true);
-      this.error.set('');
-
       if (editando) {
-        await this.datosFitnessService.actualizarRutina(editando.id, {
+        const actualizada = await this.datosFitnessService.actualizarRutina(editando.id, {
           duracion: cambios.duracion,
           favorita: cambios.favorita,
           diaria: cambios.diaria,
           idCategoria: cambios.idCategoria,
           idEjercicio: cambios.idEjercicio
         });
+        this.rutinas.update((items) =>
+          items.map((item) => (item.id === actualizada.id ? actualizada : item))
+        );
         this.rutinaEditando.set(null);
       } else {
-        await this.datosFitnessService.crearRutina(cambios);
+        const creada = await this.datosFitnessService.crearRutina(cambios);
+        this.rutinas.update((items) => [...items, creada]);
       }
 
-      await this.cargarDatos({ resetForm: false });
       this.rutinasForm.controls.duracion.setValue('30 min');
       this.rutinasForm.controls.tipoRutina.setValue('normal');
 
@@ -1060,8 +1070,6 @@ export class AppV9 implements OnInit {
     } catch (err) {
       console.error('Error al guardar rutina:', err);
       this.error.set('No se pudo guardar la rutina.');
-    } finally {
-      this.cargando.set(false);
     }
   }
 
@@ -1071,9 +1079,15 @@ export class AppV9 implements OnInit {
   }
 
   protected async marcarComoFavorita(id: number): Promise<void> {
+    this.error.set('');
     try {
-      await this.datosFitnessService.actualizarRutina(id, { favorita: true, diaria: false });
-      await this.cargarDatos({ resetForm: false });
+      const actualizada = await this.datosFitnessService.actualizarRutina(id, {
+        favorita: true,
+        diaria: false
+      });
+      this.rutinas.update((items) =>
+        items.map((item) => (item.id === id ? actualizada : item))
+      );
       this.tabActual.set('favoritas');
     } catch (err) {
       console.error('Error al marcar favorita:', err);
@@ -1082,9 +1096,12 @@ export class AppV9 implements OnInit {
   }
 
   protected async quitarDeFavoritas(id: number): Promise<void> {
+    this.error.set('');
     try {
-      await this.datosFitnessService.actualizarRutina(id, { favorita: false });
-      await this.cargarDatos({ resetForm: false });
+      const actualizada = await this.datosFitnessService.actualizarRutina(id, { favorita: false });
+      this.rutinas.update((items) =>
+        items.map((item) => (item.id === id ? actualizada : item))
+      );
       this.tabActual.set('misrutinas');
     } catch (err) {
       console.error('Error al quitar favorita:', err);
@@ -1100,23 +1117,33 @@ export class AppV9 implements OnInit {
     return this.ejercicios().find((ej) => ej.id === idEjercicio)?.nombre ?? 'Desconocido';
   }
 
-  protected toggleRutinaFavoritaItem(id: number): void {
+  protected async toggleRutinaFavoritaItem(id: number): Promise<void> {
     const item = this.rutinasFavoritas().find((r) => r.id === id);
     if (!item) return;
 
-    this.datosFitnessService.actualizarRutina(id, { completada: !item.completada }).then(() => {
-      this.rutinasFavoritas.update((items) => items.map((i) => i.id === id ? { ...i, completada: !i.completada } : i));
-    }).catch((err) => {
+    this.error.set('');
+    try {
+      const actualizada = await this.datosFitnessService.actualizarRutina(id, {
+        completada: !item.completada
+      });
+      this.rutinas.update((items) =>
+        items.map((rutina) => (rutina.id === id ? actualizada : rutina))
+      );
+    } catch (err) {
       console.error('Error al actualizar favorita:', err);
-      this.error.set('Error al actualizar en Supabase');
-    });
+      this.error.set('No se pudo actualizar la rutina.');
+    }
   }
 
   protected async eliminarRutinaFavoritaItem(id: number): Promise<void> {
     if (!confirm('¿Seguro que quieres borrar esta rutina?')) return;
+    this.error.set('');
     try {
       await this.datosFitnessService.eliminarRutina(id);
-      await this.cargarDatos({ resetForm: false });
+      this.rutinas.update((items) => items.filter((item) => item.id !== id));
+      if (this.rutinaEditando()?.id === id) {
+        this.cancelarEdicion();
+      }
     } catch (err) {
       console.error('Error al eliminar favorita:', err);
       this.error.set('No se pudo eliminar la rutina.');
@@ -1127,23 +1154,33 @@ export class AppV9 implements OnInit {
     return this.ejercicios().find((ej) => ej.id === idEjercicio)?.nombre ?? 'Desconocido';
   }
 
-  protected toggleRutinaV5b(id: number): void {
+  protected async toggleRutinaV5b(id: number): Promise<void> {
     const rutina = this.rutinasV5b().find((r) => r.id === id);
     if (!rutina) return;
 
-    this.datosFitnessService.actualizarRutina(id, { completada: !rutina.completada }).then((updatedRutina) => {
-      this.rutinasV5b.update((items) => items.map((item) => item.id === id ? { ...item, completada: !item.completada } : item));
-    }).catch((err) => {
+    this.error.set('');
+    try {
+      const actualizada = await this.datosFitnessService.actualizarRutina(id, {
+        completada: !rutina.completada
+      });
+      this.rutinas.update((items) =>
+        items.map((item) => (item.id === id ? actualizada : item))
+      );
+    } catch (err) {
       console.error('Error al actualizar rutina diaria:', err);
-      this.error.set('Error al actualizar en Supabase');
-    });
+      this.error.set('No se pudo actualizar la rutina.');
+    }
   }
 
   protected async eliminarRutinaV5b(id: number): Promise<void> {
     if (!confirm('¿Seguro que quieres borrar esta rutina?')) return;
+    this.error.set('');
     try {
       await this.datosFitnessService.eliminarRutina(id);
-      await this.cargarDatos({ resetForm: false });
+      this.rutinas.update((items) => items.filter((item) => item.id !== id));
+      if (this.rutinaEditando()?.id === id) {
+        this.cancelarEdicion();
+      }
     } catch (err) {
       console.error('Error al eliminar rutina diaria:', err);
       this.error.set('No se pudo eliminar la rutina.');

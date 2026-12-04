@@ -87,7 +87,7 @@ type TabType = 'misrutinas' | 'favoritas' | 'diarias';
           <div class="error-message" *ngIf="error()">{{ error() }}</div>
         </div>
 
-        <div class="tabs-nav" *ngIf="!cargando() && !error()">
+        <div class="tabs-nav" *ngIf="!cargando()">
           <button 
             class="tab-button"
             [class.active]="tabActual() === 'misrutinas'"
@@ -810,8 +810,14 @@ export class AppV8 implements OnInit {
         await this.datosFitnessService.actualizarRutina(editando.id, cambios);
         this.rutinaEditando.set(null);
       } else {
-        // crear nueva rutina usando el método existente
-        this.crearNuevaRutina();
+        await this.datosFitnessService.crearRutina({
+          duracion: cambios.duracion ?? '30 min',
+          completada: false,
+          favorita: cambios.favorita ?? false,
+          diaria: cambios.diaria ?? false,
+          idCategoria: cambios.idCategoria ?? 1,
+          idEjercicio: cambios.idEjercicio ?? 1
+        });
       }
 
       await this.cargarDatos();

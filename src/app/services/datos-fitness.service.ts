@@ -1,4 +1,4 @@
-import { Injectable, inject } from '@angular/core';
+import { Injectable, InjectionToken, inject } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
@@ -11,19 +11,38 @@ import {
   SUPABASE_URL
 } from '../config/supabase.config';
 
+export interface FitnessBackendConfig {
+  useRemote: boolean;
+  supabaseUrl: string;
+  supabaseAnonKey: string;
+}
+
+export const FITNESS_BACKEND_CONFIG = new InjectionToken<FitnessBackendConfig>(
+  'FITNESS_BACKEND_CONFIG',
+  {
+    providedIn: 'root',
+    factory: () => ({
+      useRemote: isSupabaseConfigured(),
+      supabaseUrl: SUPABASE_URL,
+      supabaseAnonKey: SUPABASE_ANON_KEY
+    })
+  }
+);
+
 @Injectable({
   providedIn: 'root'
 })
 export class DatosFitnessService {
-  private http = inject(HttpClient);
-  private readonly useRemote = isSupabaseConfigured();
+  private readonly http = inject(HttpClient);
+  private readonly backendConfig = inject(FITNESS_BACKEND_CONFIG);
+  private readonly useRemote = this.backendConfig.useRemote;
   /** true = demo local sin Supabase / sin BD real */
   readonly usandoDatosLocales = !this.useRemote;
-  private baseUrl = `${SUPABASE_URL}/rest/v1`;
+  private readonly baseUrl = `${this.backendConfig.supabaseUrl}/rest/v1`;
 
-  private headers = new HttpHeaders({
-    apikey: SUPABASE_ANON_KEY,
-    Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+  private readonly headers = new HttpHeaders({
+    apikey: this.backendConfig.supabaseAnonKey,
+    Authorization: `Bearer ${this.backendConfig.supabaseAnonKey}`
   });
 
   private readonly representationHeaders = this.headers.set('Prefer', 'return=representation');
@@ -82,36 +101,24 @@ export class DatosFitnessService {
     if (!this.useRemote) {
       return structuredClone(this.mockCategorias);
     }
-    try {
-      const url = `${this.baseUrl}/categorias?select=*&order=id.asc`;
-      return await firstValueFrom(this.http.get<Categoria[]>(url, { headers: this.headers }));
-    } catch {
-      return structuredClone(this.mockCategorias);
-    }
+    const url = `${this.baseUrl}/categorias?select=*&order=id.asc`;
+    return await firstValueFrom(this.http.get<Categoria[]>(url, { headers: this.headers }));
   }
 
   async obtenerEjercicios(): Promise<Ejercicio[]> {
     if (!this.useRemote) {
       return structuredClone(this.mockEjercicios);
     }
-    try {
-      const url = `${this.baseUrl}/ejercicios?select=*&order=id.asc`;
-      return await firstValueFrom(this.http.get<Ejercicio[]>(url, { headers: this.headers }));
-    } catch {
-      return structuredClone(this.mockEjercicios);
-    }
+    const url = `${this.baseUrl}/ejercicios?select=*&order=id.asc`;
+    return await firstValueFrom(this.http.get<Ejercicio[]>(url, { headers: this.headers }));
   }
 
   async obtenerRutinas(): Promise<Rutina[]> {
     if (!this.useRemote) {
       return structuredClone(this.mockRutinas);
     }
-    try {
-      const url = `${this.baseUrl}/rutinas?select=*&order=id.asc`;
-      return await firstValueFrom(this.http.get<Rutina[]>(url, { headers: this.headers }));
-    } catch {
-      return structuredClone(this.mockRutinas);
-    }
+    const url = `${this.baseUrl}/rutinas?select=*&order=id.asc`;
+    return await firstValueFrom(this.http.get<Rutina[]>(url, { headers: this.headers }));
   }
 
   async crearRutina(rutina: Omit<Rutina, 'id'>): Promise<Rutina> {
@@ -120,20 +127,14 @@ export class DatosFitnessService {
       this.mockRutinas = [...this.mockRutinas, creada];
       return structuredClone(creada);
     }
-    try {
-      const url = `${this.baseUrl}/rutinas`;
-      const response = await firstValueFrom(
-        this.http.post<Rutina[]>(url, rutina, { headers: this.representationHeaders })
-      );
-      if (!response || response.length === 0) {
-        throw new Error('Supabase no devolvió datos al crear rutina');
-      }
-      return response[0];
-    } catch {
-      const creada: Rutina = { id: this.nextRutinaId++, ...rutina };
-      this.mockRutinas = [...this.mockRutinas, creada];
-      return structuredClone(creada);
+    const url = `${this.baseUrl}/rutinas`;
+    const response = await firstValueFrom(
+      this.http.post<Rutina[]>(url, rutina, { headers: this.representationHeaders })
+    );
+    if (!response || response.length === 0) {
+      throw new Error('Supabase no devolvió datos al crear rutina');
     }
+    return response[0];
   }
 
   async actualizarRutina(id: number, rutina: Partial<Rutina>): Promise<Rutina> {
@@ -145,23 +146,14 @@ export class DatosFitnessService {
       this.mockRutinas[idx] = { ...this.mockRutinas[idx], ...rutina };
       return structuredClone(this.mockRutinas[idx]);
     }
-    try {
-      const url = `${this.baseUrl}/rutinas?id=eq.${id}`;
-      const response = await firstValueFrom(
-        this.http.patch<Rutina[]>(url, rutina, { headers: this.representationHeaders })
-      );
-      if (!response || response.length === 0) {
-        throw new Error('Supabase no devolvió datos al actualizar rutina');
-      }
-      return response[0];
-    } catch {
-      const idx = this.mockRutinas.findIndex((r) => r.id === id);
-      if (idx === -1) {
-        throw new Error(`Rutina ${id} no encontrada tras fallo remoto`);
-      }
-      this.mockRutinas[idx] = { ...this.mockRutinas[idx], ...rutina };
-      return structuredClone(this.mockRutinas[idx]);
+    const url = `${this.baseUrl}/rutinas?id=eq.${id}`;
+    const response = await firstValueFrom(
+      this.http.patch<Rutina[]>(url, rutina, { headers: this.representationHeaders })
+    );
+    if (!response || response.length === 0) {
+      throw new Error('Supabase no devolvió datos al actualizar rutina');
     }
+    return response[0];
   }
 
   async eliminarRutina(id: number): Promise<void> {
@@ -169,11 +161,7 @@ export class DatosFitnessService {
       this.mockRutinas = this.mockRutinas.filter((r) => r.id !== id);
       return;
     }
-    try {
-      const url = `${this.baseUrl}/rutinas?id=eq.${id}`;
-      await firstValueFrom(this.http.delete(url, { headers: this.headers }));
-    } catch {
-      this.mockRutinas = this.mockRutinas.filter((r) => r.id !== id);
-    }
+    const url = `${this.baseUrl}/rutinas?id=eq.${id}`;
+    await firstValueFrom(this.http.delete(url, { headers: this.headers }));
   }
 }

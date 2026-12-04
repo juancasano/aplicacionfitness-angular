@@ -47,7 +47,7 @@ interface RutinaFavoritaItem {
         </div>
 
         <!-- TABS NAVIGATION -->
-        <div class="tabs-nav" *ngIf="!cargando() && !error()">
+        <div class="tabs-nav" *ngIf="!cargando()">
           <button 
             class="tab-button"
             [class.active]="tabActual() === 'misrutinas'"
