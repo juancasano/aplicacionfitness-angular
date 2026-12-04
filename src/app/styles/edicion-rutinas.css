@@ -1,0 +1,60 @@
+.workout-form {
+  display: grid;
+  gap: 0.85rem;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  align-items: flex-end;
+  margin-bottom: 1.5rem;
+}
+
+.form-actions {
+  display: flex;
+  align-items: flex-end;
+}
+
+.error-formulario {
+  grid-column: 1 / -1;
+  color: #b91c1c;
+  font-weight: 700;
+}
+
+.workout-list,
+.playlist-list,
+.rutinas-list ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 1rem;
+}
+
+.workout-item:hover,
+.playlist-item:hover,
+.rutinas-list li:hover {
+  background: #f1f5f9;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
+.workout-item.completed,
+.playlist-item.completed,
+.rutinas-list li.completed {
+  opacity: 0.7;
+}
+
+.info,
+.rutina-info {
+  display: grid;
+  line-height: 1.4;
+  gap: 0.25rem;
+}
+
+.info strong,
+.rutina-info strong {
+  display: block;
+  margin-bottom: 0.25rem;
+}
+
+.info span,
+.rutina-info span {
+  color: #6b7280;
+  font-size: 0.9rem;
+}

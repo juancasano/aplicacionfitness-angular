@@ -1,0 +1,91 @@
+:host {
+  display: block;
+  min-height: 100dvh;
+  background: radial-gradient(
+    circle at top,
+    #f8fbff 0%,
+    #eff6ff 35%,
+    #f8fafc 100%
+  );
+  color: #1f2937;
+  font-family: Inter, system-ui, sans-serif;
+  padding: 1.5rem;
+}
+
+.page {
+  max-width: 60rem;
+  margin: 0 auto;
+  display: grid;
+  gap: 2rem;
+}
+
+.hero {
+  padding: 2rem;
+  border-radius: 1.5rem;
+  background: white;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
+}
+
+.eyebrow {
+  margin: 0 0 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.2em;
+  font-size: 0.75rem;
+  color: #2563eb;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 4vw, 3.5rem);
+  line-height: 1;
+}
+
+.intro {
+  margin: 1rem 0 0;
+  max-width: 40rem;
+  color: #4b5563;
+  font-size: 1rem;
+  line-height: 1.75;
+}
+
+.planner {
+  background: white;
+  border-radius: 1.5rem;
+  padding: 1.75rem;
+  box-shadow: 0 20px 60px rgba(15, 23, 42, 0.08);
+}
+
+.planner-header {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 1rem;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.planner-header h2 {
+  margin: 0;
+  font-size: 1.35rem;
+}
+
+.subtext {
+  margin: 0.5rem 0 0;
+  color: #6b7280;
+}
+
+.summary {
+  font-weight: 700;
+  color: #111827;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+button:hover:not(:disabled) {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(37, 99, 235, 0.25);
+}

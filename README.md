@@ -51,4 +51,5 @@ Tablas esperadas: `categorias`, `ejercicios`, `rutinas`.
 
 - Angular 22, TypeScript, RxJS
 - Reactive Forms, Router, HttpClient
+- Las versiones v4, v7, v8 y v9 comparten estilos en `src/app/styles/`. Cada versión conserva sus reglas propias en su archivo `.component.css`.
 - Supabase REST (opcional) o mock local
