@@ -13,6 +13,8 @@ npm start
 
 Abre [http://localhost:4200/](http://localhost:4200/).
 
+En cada push, GitHub Actions ejecuta las pruebas con `npm test -- --watch=false` y compila con `npm run build`. [Ver ejecuciones](https://github.com/juancasano/aplicacionfitness-angular/actions/workflows/ci.yml).
+
 ## Rutas importantes
 
 | Ruta | Qué es |
