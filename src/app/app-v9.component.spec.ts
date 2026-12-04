@@ -69,6 +69,37 @@ describe('AppV9', () => {
     vi.restoreAllMocks();
   });
 
+  it("envía una sola alta mientras espera la respuesta y permite volver a guardar", async () => {
+    const { fixture, httpMock } = await setup(remoteConfig);
+    fixture.detectChanges();
+    flushInitialRemoteLoad(httpMock);
+    await flushMicrotasks();
+    fixture.detectChanges();
+
+    const form: HTMLFormElement =
+      fixture.nativeElement.querySelector(".workout-form");
+    const button = form.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    )!;
+    const submit = () =>
+      form.dispatchEvent(
+        new Event("submit", { bubbles: true, cancelable: true }),
+      );
+    submit();
+    submit();
+    const create = httpMock.expectOne({
+      method: "POST",
+      url: `${remoteBase}/rutinas`,
+    });
+    fixture.detectChanges();
+    expect(button.disabled).toBe(true);
+    create.flush([{ ...create.request.body, id: 12 }]);
+    await flushMicrotasks();
+    fixture.detectChanges();
+    expect(button.disabled).toBe(false);
+    httpMock.verify();
+  });
+
   it('en remoto muestra error y no carga datos simulados cuando la lectura inicial devuelve 503', async () => {
     const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     const { fixture, component, httpMock } = await setup(remoteConfig);

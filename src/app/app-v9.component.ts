@@ -81,11 +81,11 @@ interface DiaSemana {
 
             <div class="form-actions">
               <ng-container *ngIf="rutinaEditando(); else crearButton">
-                <button type="submit" [disabled]="rutinasForm.invalid">Guardar cambios</button>
+                <button type="submit" [disabled]="rutinasForm.invalid || guardando()">Guardar cambios</button>
                 <button type="button" class="boton-secundario" (click)="cancelarEdicion()">Cancelar edición</button>
               </ng-container>
               <ng-template #crearButton>
-                <button type="submit" [disabled]="rutinasForm.invalid">Crear rutina</button>
+                <button type="submit" [disabled]="rutinasForm.invalid || guardando()">Crear rutina</button>
               </ng-template>
             </div>
 
@@ -837,6 +837,7 @@ export class AppV9 implements OnInit {
   protected readonly ejercicios = signal<Ejercicio[]>([]);
   protected readonly rutinas = signal<Rutina[]>([]);
   protected readonly cargando = signal(false);
+  protected readonly guardando = signal(false);
   protected readonly error = signal('');
   protected readonly tabActual = signal<TabType>('misrutinas');
 
@@ -1026,34 +1027,41 @@ export class AppV9 implements OnInit {
   }
 
   protected async guardarRutina(): Promise<void> {
+    if (this.guardando()) return;
     if (this.rutinasForm.invalid) {
       this.rutinasForm.markAllAsTouched();
       return;
     }
 
-    const tipo = this.rutinasForm.controls.tipoRutina.value ?? 'normal';
-    const cambios: Omit<Rutina, 'id'> = {
-      duracion: this.rutinasForm.controls.duracion.value?.trim() || '30 min',
+    const tipo = this.rutinasForm.controls.tipoRutina.value ?? "normal";
+    const cambios: Omit<Rutina, "id"> = {
+      duracion: this.rutinasForm.controls.duracion.value?.trim() || "30 min",
       completada: false,
-      favorita: tipo === 'favorita',
-      diaria: tipo === 'diaria',
+      favorita: tipo === "favorita",
+      diaria: tipo === "diaria",
       idCategoria: this.rutinasForm.controls.idCategoria.value ?? 1,
-      idEjercicio: this.rutinasForm.controls.idEjercicio.value ?? 1
+      idEjercicio: this.rutinasForm.controls.idEjercicio.value ?? 1,
     };
 
     const editando = this.rutinaEditando();
-    this.error.set('');
+    this.guardando.set(true);
+    this.error.set("");
     try {
       if (editando) {
-        const actualizada = await this.datosFitnessService.actualizarRutina(editando.id, {
-          duracion: cambios.duracion,
-          favorita: cambios.favorita,
-          diaria: cambios.diaria,
-          idCategoria: cambios.idCategoria,
-          idEjercicio: cambios.idEjercicio
-        });
+        const actualizada = await this.datosFitnessService.actualizarRutina(
+          editando.id,
+          {
+            duracion: cambios.duracion,
+            favorita: cambios.favorita,
+            diaria: cambios.diaria,
+            idCategoria: cambios.idCategoria,
+            idEjercicio: cambios.idEjercicio,
+          },
+        );
         this.rutinas.update((items) =>
-          items.map((item) => (item.id === actualizada.id ? actualizada : item))
+          items.map((item) =>
+            item.id === actualizada.id ? actualizada : item,
+          ),
         );
         this.rutinaEditando.set(null);
       } else {
@@ -1061,15 +1069,17 @@ export class AppV9 implements OnInit {
         this.rutinas.update((items) => [...items, creada]);
       }
 
-      this.rutinasForm.controls.duracion.setValue('30 min');
-      this.rutinasForm.controls.tipoRutina.setValue('normal');
+      this.rutinasForm.controls.duracion.setValue("30 min");
+      this.rutinasForm.controls.tipoRutina.setValue("normal");
 
-      if (tipo === 'favorita') this.tabActual.set('favoritas');
-      else if (tipo === 'diaria') this.tabActual.set('diarias');
-      else this.tabActual.set('misrutinas');
+      if (tipo === "favorita") this.tabActual.set("favoritas");
+      else if (tipo === "diaria") this.tabActual.set("diarias");
+      else this.tabActual.set("misrutinas");
     } catch (err) {
-      console.error('Error al guardar rutina:', err);
-      this.error.set('No se pudo guardar la rutina.');
+      console.error("Error al guardar rutina:", err);
+      this.error.set("No se pudo guardar la rutina.");
+    } finally {
+      this.guardando.set(false);
     }
   }
 
